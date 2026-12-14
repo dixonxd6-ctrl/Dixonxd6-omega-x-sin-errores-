@@ -23,38 +23,46 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Extraer proyecto
-        shell: bash
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.12'
+
+      - name: Extraer ZIP
         run: |
           mkdir -p "$RUNNER_TEMP/omega"
           unzip -q DIXONXD6_OMEGA_X_ETAPA21_PRECOMPILACION.zip -d "$RUNNER_TEMP/omega"
 
-          WRAPPER=$(find "$RUNNER_TEMP/omega" -type f -name gradlew -print -quit)
+      - name: Localizar proyecto
+        shell: bash
+        run: |
+          find "$RUNNER_TEMP/omega" -maxdepth 4 -type f \( -name build.gradle -o -name build.gradle.kts -o -name '*.zip' \) -print
 
-          if [ -z "$WRAPPER" ]; then
-            echo "ERROR: No se encontro gradlew dentro del ZIP."
-            find "$RUNNER_TEMP/omega" -maxdepth 3 -type f | head -100
+          BUILD_FILE=$(find "$RUNNER_TEMP/omega" -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)
+
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERROR: No se encontro build.gradle"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$(dirname "$WRAPPER")" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$(dirname "$BUILD_FILE")" >> "$GITHUB_ENV"
 
       - name: Comprobar proyecto
         run: |
           cd "$PROJECT_DIR"
+          ls -la
           test -f build.gradle -o -f build.gradle.kts
-          test -f gradle/wrapper/gradle-wrapper.properties
 
-      - name: Compilar OMEGA X
+      - name: Compilar
         run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew build --no-daemon --no-configuration-cache --stacktrace
+          gradle build --no-daemon --no-configuration-cache --stacktrace
 
-      - name: Guardar archivos JAR
-        if: always()
+      - name: Guardar JAR
+        if: always() && env.PROJECT_DIR != ''
         uses: actions/upload-artifact@v4
         with:
-          name: DIXONXD6-OMEGA-X-COMPILACION
+          name: DIXONXD6-OMEGA-X
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: warn
+          
